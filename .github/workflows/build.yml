@@ -1,0 +1,37 @@
+name: build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2019
+    permissions:
+      contents: write
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup msbuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: build client
+        run: msbuild Client/Client.vcxproj /p:Configuration=Release /p:Platform=x64
+
+      - name: build driver
+        run: msbuild Driver/Driver.vcxproj /p:Configuration=Release /p:Platform=x64 /p:SignMode=Off
+
+      - name: create release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        with:
+          files: |
+            Client/x64/Release/Client.exe
+            Driver/x64/Release/**/*.sys
+            Driver/x64/Release/**/*.inf
+            Driver/x64/Release/**/*.cat
+          tag_name: ${{ github.ref_name }}
